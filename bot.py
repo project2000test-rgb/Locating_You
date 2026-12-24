@@ -1,4 +1,3 @@
-import os
 import asyncio
 from urllib.parse import urlencode
 
@@ -6,10 +5,8 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
 
 
-# GitHub Actions ke Secret se bot token lega
-BOT_TOKEN = os.environ["BOT_TOKEN"]
+BOT_TOKEN = "8995044728:AAGgpbzLojpY9JtbP5ccigc3WuliHvVEqAQ"
 
-# Tumhari live location website
 WEBSITE_URL = "https://project2000test-rgb.github.io/Locating_You/"
 
 
@@ -33,7 +30,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "name": user_name
     })
 
-    # Share button bhi User A ka personal link share karega
+    # Share button bhi personal link share karega
     share_link = "https://t.me/share/url?" + urlencode({
         "url": personal_link,
         "text": "Open this link"
@@ -70,7 +67,7 @@ async def run_bot():
 
     print("Bot is checking Telegram messages...")
 
-    # Har GitHub Actions run mein 40 second messages check karega
+    # Har run mein 40 second messages check karega
     await asyncio.sleep(40)
 
     await app.updater.stop()
