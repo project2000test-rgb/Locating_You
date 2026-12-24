@@ -2,10 +2,7 @@ name: Telegram Bot
 
 on:
   schedule:
-    # Har 5 minute par bot messages check karega
     - cron: "*/5 * * * *"
-
-  # Actions tab se manually Run workflow ka button
   workflow_dispatch:
 
 jobs:
@@ -25,6 +22,4 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Run Telegram bot
-        env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
         run: python bot.py
